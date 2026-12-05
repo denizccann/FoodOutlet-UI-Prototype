@@ -26,7 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +67,10 @@ val infinityStores = listOf(
     StoreLocation("Infinity Mart - Niagara", "4861 Victoria Ave, Niagara Falls", 43.090, -79.073)
 )
 
+data class UserAccount(val name: String, val email: String, val password: String)
+
+data class Order(val code: String, val boxIds: List<String>, val itemNames: List<String>, val storeName: String, val total: Double)
+
 class FoodOutletViewModel : ViewModel() {
     private val _cart = MutableStateFlow<List<GroceryBox>>(emptyList())
     val cart: StateFlow<List<GroceryBox>> = _cart.asStateFlow()
@@ -79,6 +86,43 @@ class FoodOutletViewModel : ViewModel() {
     fun clearCart() { _cart.value = emptyList() }
     fun toggleVegetarianMode(enabled: Boolean) { _isVegetarianMode.value = enabled }
     fun selectStore(store: StoreLocation) { _selectedStore.value = store }
+
+    private val _accounts = MutableStateFlow(listOf(UserAccount("Deniz Can", "deniz@gmail.com", "1234")))
+    private val _currentUser = MutableStateFlow<UserAccount?>(null)
+    val currentUser: StateFlow<UserAccount?> = _currentUser.asStateFlow()
+
+    private val _orders = MutableStateFlow<List<Order>>(emptyList())
+    val orders: StateFlow<List<Order>> = _orders.asStateFlow()
+
+    fun createAccount(name: String, email: String, password: String): Boolean {
+        if (_accounts.value.any { it.email.equals(email, ignoreCase = true) }) return false
+        val account = UserAccount(name, email, password)
+        _accounts.value = _accounts.value + account
+        _currentUser.value = account
+        return true
+    }
+
+    fun login(email: String, password: String): Boolean {
+        val account = _accounts.value.find { it.email.equals(email, ignoreCase = true) && it.password == password }
+        _currentUser.value = account
+        return account != null
+    }
+
+    fun placeOrder(code: String) {
+        val order = Order(
+            code = code,
+            boxIds = _cart.value.map { it.id },
+            itemNames = _cart.value.map { it.name },
+            storeName = _selectedStore.value.name,
+            total = _cart.value.sumOf { it.price }
+        )
+        _orders.value = listOf(order) + _orders.value
+    }
+
+    fun reorder(order: Order) {
+        val allBoxes = sampleBoxes + vegBoxes
+        order.boxIds.forEach { id -> allBoxes.find { it.id == id }?.let { addToCart(it) } }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -116,6 +160,8 @@ fun FoodOutletApp() {
                     selectedBox?.let { BoxDetailScreen(navController, it, viewModel) }
                 }
                 composable("checkout") { CheckoutScreen(navController, viewModel) }
+                composable("login") { LoginScreen(navController, viewModel) }
+                composable("orders") { OrderHistoryScreen(navController, viewModel) }
             }
         }
     }
@@ -161,7 +207,7 @@ fun WelcomeScreen(navController: NavController) {
 
             Spacer(modifier = Modifier.height(48.dp))
             Button(
-                onClick = { navController.navigate("home") },
+                onClick = { navController.navigate("login") },
                 modifier = Modifier.fillMaxWidth().height(60.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White)
@@ -191,6 +237,9 @@ fun HomeScreen(navController: NavController, viewModel: FoodOutletViewModel) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { navController.navigate("orders") }, modifier = Modifier.background(Color.White, CircleShape).shadow(3.dp, CircleShape)) {
+                        Icon(Icons.Default.History, contentDescription = "My Orders", tint = MaterialTheme.colorScheme.primary)
+                    }
                     BadgedBox(
                         badge = { if (cart.isNotEmpty()) Badge(containerColor = Color(0xFFEF4444)) { Text(cart.size.toString(), color = Color.White) } },
                         modifier = Modifier.padding(end = 16.dp, start = 8.dp)
@@ -529,15 +578,126 @@ fun CheckoutScreen(navController: NavController, viewModel: FoodOutletViewModel)
                 },
                 confirmButton = {
                     Button(
-                        onClick = { showDialog = false; viewModel.clearCart(); navController.navigate("home") { popUpTo("welcome") } },
+                        onClick = { viewModel.placeOrder(dynamicCode); showDialog = false; viewModel.clearCart(); navController.navigate("orders") { popUpTo("welcome") } },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Text("Got It! Back to Home", fontFamily = ElegantFont, fontWeight = FontWeight.Bold)
+                        Text("Got It! View My Orders", fontFamily = ElegantFont, fontWeight = FontWeight.Bold)
                     }
                 }
             )
+        }
+    }
+}
+@Composable
+fun LoginScreen(navController: NavController, viewModel: FoodOutletViewModel) {
+    val context = LocalContext.current
+    var isCreateMode by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF312E81), Color(0xFF4F46E5), Color(0xFF0EA5E9)))
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.padding(32.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(if (isCreateMode) "Create Account" else "Welcome Back", fontFamily = ElegantFont, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Food Outlet", fontFamily = ElegantFont, fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f))
+            Spacer(modifier = Modifier.height(32.dp))
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (isCreateMode) {
+                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Full Name", fontFamily = ElegantFont) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp))
+                    }
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email", fontFamily = ElegantFont) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password", fontFamily = ElegantFont) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    Button(
+                        onClick = {
+                            if (email.isBlank() || password.isBlank() || (isCreateMode && name.isBlank())) {
+                                Toast.makeText(context, "Please fill in all fields!", Toast.LENGTH_SHORT).show()
+                            } else if (isCreateMode) {
+                                if (viewModel.createAccount(name, email, password)) {
+                                    Toast.makeText(context, "Account created! Welcome, $name", Toast.LENGTH_SHORT).show()
+                                    navController.navigate("home") { popUpTo("welcome") }
+                                } else {
+                                    Toast.makeText(context, "This email is already registered!", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                if (viewModel.login(email, password)) {
+                                    navController.navigate("home") { popUpTo("welcome") }
+                                } else {
+                                    Toast.makeText(context, "Account not found. Please create an account first!", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text(if (isCreateMode) "CREATE ACCOUNT" else "LOGIN", fontFamily = ElegantFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    TextButton(onClick = { isCreateMode = !isCreateMode }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (isCreateMode) "Already have an account? Login" else "New here? Create an account", fontFamily = ElegantFont, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OrderHistoryScreen(navController: NavController, viewModel: FoodOutletViewModel) {
+    val orders by viewModel.orders.collectAsState()
+    val context = LocalContext.current
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("My Orders", fontFamily = ElegantFont, fontWeight = FontWeight.Bold) }, navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        if (orders.isEmpty()) {
+            Box(modifier = Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("You have no orders yet.", fontFamily = ElegantFont, color = Color.Gray, fontSize = 16.sp)
+            }
+        } else {
+            LazyColumn(modifier = Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                items(orders) { order ->
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(4.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Pickup Code: ${order.code}", fontFamily = ElegantFont, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                                Text("$${"%.2f".format(order.total)}", fontFamily = ElegantFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            order.itemNames.forEach { itemName ->
+                                Text("- $itemName", fontFamily = ElegantFont, fontSize = 14.sp, color = Color.DarkGray)
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("Pickup: ${order.storeName}", fontFamily = ElegantFont, fontSize = 13.sp, color = Color.Gray)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = { viewModel.reorder(order); Toast.makeText(context, "Items added to your cart!", Toast.LENGTH_SHORT).show(); navController.navigate("checkout") },
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Reorder", fontFamily = ElegantFont, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
