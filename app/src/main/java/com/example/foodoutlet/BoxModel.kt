@@ -16,7 +16,7 @@ data class GroceryBox(
 val sampleBoxes = listOf(
     GroceryBox(
         id = "1",
-        name = "Family Value Box (Nov 8 - 14)",
+        name = "Family Value Box (Dec 7 - 13)",
         description = "Last week we featured rice, but this week it's all about premium pasta! Includes 2x Dry Pasta, 1x Organic Sauce, and 2x Black Beans.",
         retailValue = 22.0,
         price = 14.50,
@@ -26,7 +26,7 @@ val sampleBoxes = listOf(
     ),
     GroceryBox(
         id = "2",
-        name = "Treat Box (Nov 8 - 14)",
+        name = "Treat Box (Dec 7 - 13)",
         description = "New snacks this week! We replaced last week's popcorn with kettle-cooked chips and added a dark chocolate bar.",
         retailValue = 18.0,
         price = 11.00,
@@ -36,7 +36,7 @@ val sampleBoxes = listOf(
     ),
     GroceryBox(
         id = "3",
-        name = "Pantry Box (Nov 8 - 14)",
+        name = "Pantry Box (Dec 7 - 13)",
         description = "Stock up on new essentials! This week features 1kg Organic Flour, Cane Sugar, and Morning Cereal to keep your cupboards full.",
         retailValue = 20.0,
         price = 12.50,
@@ -49,7 +49,7 @@ val sampleBoxes = listOf(
 val vegBoxes = listOf(
     GroceryBox(
         id = "v1",
-        name = "Plant-Based Box (Nov 8 - 14)",
+        name = "Plant-Based Box (Dec 7 - 13)",
         description = "Swapped last week's lentils for Organic Quinoa! Perfect for meal prepping. Includes Vegan Pesto and Almond Milk.",
         retailValue = 24.0,
         price = 15.00,
@@ -59,7 +59,7 @@ val vegBoxes = listOf(
     ),
     GroceryBox(
         id = "v2",
-        name = "Green Treat Box (Nov 8 - 14)",
+        name = "Green Treat Box (Dec 7 - 13)",
         description = "Freshly updated! Swapped fruit bars with vegan brownie bites. Also includes Kale Chips and a 4-pack of Kombucha.",
         retailValue = 17.0,
         price = 10.50,
@@ -69,7 +69,7 @@ val vegBoxes = listOf(
     ),
     GroceryBox(
         id = "v3",
-        name = "Earth Pantry Box (Nov 8 - 14)",
+        name = "Earth Pantry Box (Dec 7 - 13)",
         description = "New sustainable staples. Featuring Gluten-Free Oats, Chickpea Pasta, and Chia Seeds for a healthy week.",
         retailValue = 19.0,
         price = 11.50,
